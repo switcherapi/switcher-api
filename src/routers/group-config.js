@@ -1,6 +1,6 @@
 import express from 'express';
 import { check, query } from 'express-validator';
-import { auth } from '../middleware/auth.js';
+import { auth, authAny } from '../middleware/auth.js';
 import { validate, verifyInputUpdateParameters } from '../middleware/validators.js';
 import { sortBy, verifyOwnership } from '../helpers/index.js';
 import { responseException } from '../exceptions/index.js';
@@ -25,7 +25,7 @@ router.post('/groupconfig/create', auth, async (req, res) => {
 // GET /groupconfig?domain=ID&limit=10&skip=20
 // GET /groupconfig?domain=ID&sortBy=createdAt:desc
 // GET /groupconfig?domain=ID
-router.get('/groupconfig', auth, [
+router.get('/groupconfig', authAny, [
     query('domain', 'Please, specify the \'domain\' id').isMongoId(),
     query('fields').isString().optional(),
     query('limit').isInt().optional(),
