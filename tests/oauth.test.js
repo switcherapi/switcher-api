@@ -803,6 +803,22 @@ describe('Testing protected resource access using an OAuth access token', () => 
         expect(response.body.length).toBeGreaterThan(0);
     });
 
+    test('OAUTH_SUITE - Should list groups using an OAuth access token', async () => {
+        const response = await request(app)
+            .get(`/groupconfig?domain=${domainId}`)
+            .set('Authorization', `Bearer ${accessToken}`)
+            .send().expect(200);
+
+        expect(response.body.length).toBeGreaterThan(0);
+    });
+
+    test('OAUTH_SUITE - Should NOT create a group using an OAuth access token', async () => {
+        await request(app)
+            .post('/groupconfig/create')
+            .set('Authorization', `Bearer ${accessToken}`)
+            .send({ name: 'Oauth Group', domain: domainId }).expect(401);
+    });
+
     test('OAUTH_SUITE - Should query configuration on /adm-graphql using an OAuth access token', async () => {
         const response = await request(app)
             .post('/adm-graphql')
