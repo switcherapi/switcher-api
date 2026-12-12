@@ -11,7 +11,17 @@ on:
 jobs:
   sonar-analysis:
     name: SonarCloud Analysis for PR
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:9.0.4
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Get PR details
@@ -37,11 +47,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 26.x
-
-      - name: Start MongoDB
-        uses: supercharge/mongodb-github-action@1.12.1
-        with:
-          mongodb-version: 9.0.4
 
       - name: Install dependencies
         run: npm ci
