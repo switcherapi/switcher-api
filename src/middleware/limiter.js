@@ -1,4 +1,4 @@
-import rateLimit, { MemoryStore } from 'express-rate-limit';
+import { rateLimit, MemoryStore } from 'express-rate-limit';
 
 const DEFAULT_WINDOWMS = 1 * 60 * 1000;
 const ERROR_MESSAGE = {
@@ -6,7 +6,7 @@ const ERROR_MESSAGE = {
 };
 
 const getMaxRate = (rate_limit) => {
-	if (rate_limit === 0) {
+	if (rate_limit === 0 || Number.isNaN(rate_limit)) {
 		return Number.parseInt(DEFAULT_RATE_LIMIT);
 	}
 
