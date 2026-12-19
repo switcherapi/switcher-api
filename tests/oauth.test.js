@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
+import express from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app';
+import { authAny, requireScope } from '../src/middleware/auth';
 import { OAuthClient } from '../src/models/oauth-client';
 import { OAuthAuthorizationCode } from '../src/models/oauth-authorization-code';
 import { OAuthToken } from '../src/models/oauth-token';
@@ -34,7 +36,7 @@ async function registerClient(overrides = {}) {
     return response.body;
 }
 
-async function authorizeAndExchange({ client_id }) {
+async function authorizeAndExchange({ client_id, scope = 'config:read' }) {
     const { codeVerifier, codeChallenge } = buildPkcePair();
     const state = 'state-123';
 
@@ -44,7 +46,7 @@ async function authorizeAndExchange({ client_id }) {
             response_type: 'code',
             client_id,
             redirect_uri: REDIRECT_URI,
-            scope: 'config:read',
+            scope,
             state,
             code_challenge: codeChallenge,
             code_challenge_method: 'S256',
@@ -86,7 +88,7 @@ describe('Testing OAuth discovery metadata', () => {
             authorization_endpoint: expect.stringContaining('/oauth/consent'),
             token_endpoint: expect.stringContaining('/oauth/token'),
             registration_endpoint: expect.stringContaining('/oauth/register'),
-            scopes_supported: ['config:read'],
+            scopes_supported: ['config:read', 'config:write'],
             response_types_supported: ['code'],
             grant_types_supported: ['authorization_code', 'refresh_token'],
             code_challenge_methods_supported: ['S256'],
@@ -167,12 +169,18 @@ describe('Testing OAuth Dynamic Client Registration', () => {
         expect(response.body.error).not.toBeNull();
     });
 
+    test('OAUTH_SUITE - Should register a client - config:read, config:write scope', async () => {
+        const client = await registerClient({ scope: 'config:read config:write' });
+
+        expect(client.scope).toEqual('config:read config:write');
+    });
+
     test('OAUTH_SUITE - Should NOT register a client - invalid scope', async () => {
         const response = await request(app)
             .post('/oauth/register')
             .send({
                 redirect_uris: [REDIRECT_URI],
-                scope: 'config:write'
+                scope: 'config:read config:delete'
             }).expect(400);
         
         expect(response.body.error).not.toBeNull();
@@ -974,5 +982,103 @@ describe('Testing OAuth authorized apps management', () => {
             .send().expect(400);
 
         expect(response.body.error).not.toBeNull();
+    });
+});
+
+describe('Testing OAuth scopes', () => {
+    let clientId;
+    let readToken;
+    let writeToken;
+    let scopedApp;
+
+    beforeAll(async () => {
+        await setupDatabase();
+        clientId = (await registerClient()).client_id;
+        readToken = (await authorizeAndExchange({ client_id: clientId })).token;
+        writeToken = (await authorizeAndExchange({
+            client_id: clientId,
+            scope: 'config:read config:write'
+        })).token;
+
+        scopedApp = express();
+        scopedApp.post('/scoped-write', authAny, requireScope('config:write'), (_req, res) => res.send({ ok: true }));
+        scopedApp.post('/scoped-both', authAny, requireScope('config:read', 'config:write'), (_req, res) => res.send({ ok: true }));
+    });
+
+    test('OAUTH_SUITE - Should grant multiple scopes', async () => {
+        expect(readToken.scope).toEqual('config:read');
+        expect(writeToken.scope).toEqual('config:read config:write');
+    });
+
+    test('OAUTH_SUITE - Should keep the granted scopes when refreshing', async () => {
+        const { token } = await authorizeAndExchange({
+            client_id: clientId,
+            scope: 'config:read config:write'
+        });
+
+        const response = await request(app)
+            .post('/oauth/token')
+            .send({
+                grant_type: 'refresh_token',
+                client_id: clientId,
+                refresh_token: token.refresh_token
+            }).expect(200);
+
+        expect(response.body.scope).toEqual('config:read config:write');
+    });
+
+    test('OAUTH_SUITE - Should NOT authorize - unsupported scope', async () => {
+        const { codeChallenge } = buildPkcePair();
+
+        await request(app)
+            .get('/oauth/authorize')
+            .query({
+                response_type: 'code',
+                client_id: clientId,
+                redirect_uri: REDIRECT_URI,
+                scope: 'config:read config:delete',
+                code_challenge: codeChallenge,
+                code_challenge_method: 'S256',
+                consent: 'true'
+            })
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(400);
+    });
+
+    test('OAUTH_SUITE - Should allow a token with the required scope', async () => {
+        await request(scopedApp)
+            .post('/scoped-write')
+            .set('Authorization', `Bearer ${writeToken.access_token}`)
+            .send().expect(200);
+
+        await request(scopedApp)
+            .post('/scoped-both')
+            .set('Authorization', `Bearer ${writeToken.access_token}`)
+            .send().expect(200);
+    });
+
+    test('OAUTH_SUITE - Should NOT allow a read-only token - insufficient_scope', async () => {
+        const response = await request(scopedApp)
+            .post('/scoped-write')
+            .set('Authorization', `Bearer ${readToken.access_token}`)
+            .send().expect(403);
+
+        expect(response.headers['www-authenticate']).toEqual('Bearer error="insufficient_scope", scope="config:write"');
+        expect(response.body).toMatchObject({ error_code: 'insufficient_scope', scope: 'config:write' });
+        expect(response.body.error).toContain('config:write');
+    });
+
+    test('OAUTH_SUITE - Should allow a session JWT regardless of scopes', async () => {
+        await request(scopedApp)
+            .post('/scoped-write')
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(200);
+    });
+
+    test('OAUTH_SUITE - Should NOT allow an invalid token', async () => {
+        await request(scopedApp)
+            .post('/scoped-write')
+            .set('Authorization', 'Bearer invalid-token')
+            .send().expect(401);
     });
 });
