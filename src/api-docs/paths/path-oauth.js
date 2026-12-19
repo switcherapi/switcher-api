@@ -26,7 +26,7 @@ export default {
                 queryParameter('response_type', 'OAuth response type', true),
                 queryParameter('client_id', 'OAuth client id', true),
                 queryParameter('redirect_uri', 'Registered redirect uri', true),
-                queryParameter('scope', 'Requested OAuth scope', false),
+                queryParameter('scope', 'Requested OAuth scopes, space-delimited (config:read, config:write)', false),
                 queryParameter('state', 'Client-provided state', false),
                 queryParameter('code_challenge', 'PKCE SHA-256 code challenge', true),
                 queryParameter('code_challenge_method', 'PKCE code challenge method', true),

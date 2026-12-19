@@ -3,7 +3,10 @@ import { OAuthAuthorizationCode } from '../models/oauth-authorization-code.js';
 import { OAuthClient } from '../models/oauth-client.js';
 import { OAuthToken } from '../models/oauth-token.js';
 
-const DEFAULT_SCOPE = 'config:read';
+export const SCOPE_CONFIG_READ = 'config:read';
+export const SCOPE_CONFIG_WRITE = 'config:write';
+export const SUPPORTED_SCOPES = [SCOPE_CONFIG_READ, SCOPE_CONFIG_WRITE];
+const DEFAULT_SCOPE = SCOPE_CONFIG_READ;
 const DEFAULT_GRANT_TYPES = ['authorization_code', 'refresh_token'];
 const DEFAULT_RESPONSE_TYPES = ['code'];
 const DEFAULT_TOKEN_ENDPOINT_AUTH_METHOD = 'none';
@@ -15,12 +18,17 @@ function generateRandomValue() {
     return crypto.randomBytes(32).toString('hex');
 }
 
+export function parseScopes(scope) {
+    return [...new Set((scope || '').split(' ').filter(Boolean))];
+}
+
 function resolveScope(scope) {
-    return scope || DEFAULT_SCOPE;
+    const scopes = parseScopes(scope);
+    return scopes.length ? scopes.join(' ') : DEFAULT_SCOPE;
 }
 
 function validateScope(scope) {
-    if (scope && scope !== DEFAULT_SCOPE) {
+    if (scope && !parseScopes(scope).every((value) => SUPPORTED_SCOPES.includes(value))) {
         throw new Error('Invalid scope');
     }
 }
@@ -366,5 +374,5 @@ export async function validateAccessToken(accessToken) {
         throw new Error('User not active');
     }
 
-    return token.admin;
+    return { admin: token.admin, scopes: parseScopes(token.scope) };
 }

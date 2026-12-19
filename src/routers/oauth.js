@@ -24,7 +24,7 @@ function buildMetadata(req) {
         authorization_endpoint: managementBaseUrl ? `${managementBaseUrl}/oauth/consent` : `${issuer}/oauth/authorize`,
         token_endpoint: `${issuer}/oauth/token`,
         registration_endpoint: `${issuer}/oauth/register`,
-        scopes_supported: ['config:read'],
+        scopes_supported: Services.SUPPORTED_SCOPES,
         response_types_supported: ['code'],
         grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],

@@ -81,11 +81,13 @@ export async function authAny(req, res, next) {
     try {
         for (const strategy of authStrategies) {
             try {
-                const admin = await strategy(token);
+                const result = await strategy(token);
+                const isOAuth = strategy === validateAccessToken;
 
                 req.token = token;
-                req.admin = admin;
-                req.isOAuth = strategy === validateAccessToken;
+                req.admin = isOAuth ? result.admin : result;
+                req.isOAuth = isOAuth;
+                req.oauthScopes = isOAuth ? result.scopes : undefined;
                 return next();
             } catch (err) {
                 if (err.name === 'TokenExpiredError') {
@@ -98,6 +100,36 @@ export async function authAny(req, res, next) {
     } catch (err) {
         responseExceptionSilent(res, err, 401, 'Please authenticate.');
     }
+}
+
+/**
+ * Requires OAuth tokens (see `authAny`) to carry **all** the given scopes.
+ * Session JWTs bypass the check. Must run after `authAny`.
+ *
+ * Failures return 403 `insufficient_scope` (RFC 6750) with a
+ * `WWW-Authenticate` header naming the missing scopes.
+ */
+export function requireScope(...requiredScopes) {
+    return (req, res, next) => {
+        if (!req.isOAuth) {
+            return next();
+        }
+
+        const granted = req.oauthScopes ?? [];
+        const missing = requiredScopes.filter(scope => !granted.includes(scope));
+
+        if (!missing.length) {
+            return next();
+        }
+
+        const scope = missing.join(' ');
+        res.set('WWW-Authenticate', `Bearer error="insufficient_scope", scope="${scope}"`);
+        return res.status(403).send({
+            error: `Insufficient scope. Re-authorize with ${scope}.`,
+            error_code: 'insufficient_scope',
+            scope
+        });
+    };
 }
 
 /**
