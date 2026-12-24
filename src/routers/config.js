@@ -1,7 +1,7 @@
 import express from 'express';
 import { body, check, query } from 'express-validator';
 import { relayOptions } from '../models/config.js';
-import { auth } from '../middleware/auth.js';
+import { auth, authAny, requireScope } from '../middleware/auth.js';
 import { ActionTypes, RouterTypes } from '../models/permission.js';
 import { responseException } from '../exceptions/index.js';
 import {
@@ -20,7 +20,7 @@ router.post('/config/create',
     verifyInputUpdateParameters(['key', 'description', 'group']), [
         check('group').isMongoId(), 
         check('key').isLength({ min: 3, max: 50 })
-    ], validate, auth, async (req, res) => {
+    ], validate, authAny, requireScope('config:write'), async (req, res) => {
     try {
         const config = await Services.createConfig(req.body, req.admin);
         res.status(201).send(config);
@@ -178,7 +178,7 @@ router.patch('/config/removeStatus/:id', auth, [
     }
 });
 
-router.patch('/config/addComponent/:id', auth, [
+router.patch('/config/addComponent/:id', authAny, requireScope('config:write'), [
     check('id').isMongoId()
 ], validate, async (req, res) => {
     try {
