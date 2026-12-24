@@ -5,7 +5,7 @@ export default {
     '/config/create': {
         post: {
             tags: ['Config'],
-            description: 'Config creation',
+            description: 'Config creation. Accepts a session JWT or an OAuth access token with the config:write scope',
             security: [{ bearerAuth: [] }],
             requestBody: {
                 content: commonSchemaContent('ConfigCreateRequest')
@@ -14,6 +14,9 @@ export default {
                 '201': {
                     description: 'Config created',
                     content: commonSchemaContent('Config')
+                },
+                '403': {
+                    description: 'Insufficient scope (OAuth access token without config:write)'
                 }
             }
         }
@@ -164,7 +167,7 @@ export default {
     '/config/addComponent/{id}': {
         patch: {
             tags: ['Config'],
-            description: 'Config component add',
+            description: 'Config component add. Accepts a session JWT or an OAuth access token with the config:write scope',
             security: [{ bearerAuth: [] }],
             parameters: [
                 pathParameter('id', 'Config ID', true)
@@ -188,6 +191,9 @@ export default {
                 '200': {
                     description: 'Config component added',
                     content: commonSchemaContent('Config')
+                },
+                '403': {
+                    description: 'Insufficient scope (OAuth access token without config:write)'
                 }
             }
         }

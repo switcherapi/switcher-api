@@ -13,6 +13,8 @@ import {
     adminMasterAccountToken,
     adminMasterAccountId,
     domainId,
+    groupConfigId,
+    component1Id,
     config1Document
 } from './fixtures/db_api';
 
@@ -820,11 +822,13 @@ describe('Testing protected resource access using an OAuth access token', () => 
         expect(response.body.length).toBeGreaterThan(0);
     });
 
-    test('OAUTH_SUITE - Should NOT create a group using an OAuth access token', async () => {
-        await request(app)
+    test('OAUTH_SUITE - Should NOT create a group using a read-only OAuth access token', async () => {
+        const response = await request(app)
             .post('/groupconfig/create')
             .set('Authorization', `Bearer ${accessToken}`)
-            .send({ name: 'Oauth Group', domain: domainId }).expect(401);
+            .send({ name: 'Oauth Group', domain: domainId }).expect(403);
+
+        expect(response.body.error_code).toEqual('insufficient_scope');
     });
 
     test('OAUTH_SUITE - Should query configuration on /adm-graphql using an OAuth access token', async () => {
@@ -1066,6 +1070,71 @@ describe('Testing OAuth scopes', () => {
         expect(response.headers['www-authenticate']).toEqual('Bearer error="insufficient_scope", scope="config:write"');
         expect(response.body).toMatchObject({ error_code: 'insufficient_scope', scope: 'config:write' });
         expect(response.body.error).toContain('config:write');
+    });
+
+    test('OAUTH_SUITE - Should create group, config and add component using a write OAuth access token', async () => {
+        const headers = { Authorization: `Bearer ${writeToken.access_token}` };
+
+        const group = await request(app)
+            .post('/groupconfig/create')
+            .set(headers)
+            .send({ name: 'Oauth Group', description: 'Created via OAuth', domain: domainId }).expect(201);
+
+        const config = await request(app)
+            .post('/config/create')
+            .set(headers)
+            .send({ key: 'OAUTH_FLAG', description: 'Created via OAuth', group: group.body._id }).expect(201);
+
+        await request(app)
+            .patch(`/config/addComponent/${config.body._id}`)
+            .set(headers)
+            .send({ component: component1Id }).expect(200);
+    });
+
+    test('OAUTH_SUITE - Should NOT create config or add component using a read-only OAuth access token', async () => {
+        const headers = { Authorization: `Bearer ${readToken.access_token}` };
+
+        await request(app)
+            .post('/config/create')
+            .set(headers)
+            .send({ key: 'OAUTH_READ_ONLY', description: 'Denied', group: groupConfigId }).expect(403);
+
+        await request(app)
+            .patch(`/config/addComponent/${config1Document._id}`)
+            .set(headers)
+            .send({ component: component1Id }).expect(403);
+    });
+
+    test('OAUTH_SUITE - Should create group, config and add component using a session JWT', async () => {
+        const headers = { Authorization: `Bearer ${adminMasterAccountToken}` };
+
+        const group = await request(app)
+            .post('/groupconfig/create')
+            .set(headers)
+            .send({ name: 'Jwt Group', description: 'Created via JWT', domain: domainId }).expect(201);
+
+        const config = await request(app)
+            .post('/config/create')
+            .set(headers)
+            .send({ key: 'JWT_FLAG', description: 'Created via JWT', group: group.body._id }).expect(201);
+
+        await request(app)
+            .patch(`/config/addComponent/${config.body._id}`)
+            .set(headers)
+            .send({ component: component1Id }).expect(200);
+    });
+
+    test('OAUTH_SUITE - Should NOT create group, config or add component - invalid token', async () => {
+        const headers = { Authorization: 'Bearer invalid-token' };
+
+        await request(app).post('/groupconfig/create').set(headers)
+            .send({ name: 'Invalid', domain: domainId }).expect(401);
+
+        await request(app).post('/config/create').set(headers)
+            .send({ key: 'INVALID_TOKEN', description: 'Denied', group: groupConfigId }).expect(401);
+
+        await request(app).patch(`/config/addComponent/${config1Document._id}`).set(headers)
+            .send({ component: component1Id }).expect(401);
     });
 
     test('OAUTH_SUITE - Should allow a session JWT regardless of scopes', async () => {

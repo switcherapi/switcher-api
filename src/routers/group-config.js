@@ -1,6 +1,6 @@
 import express from 'express';
 import { check, query } from 'express-validator';
-import { auth, authAny } from '../middleware/auth.js';
+import { auth, authAny, requireScope } from '../middleware/auth.js';
 import { validate, verifyInputUpdateParameters } from '../middleware/validators.js';
 import { sortBy, verifyOwnership } from '../helpers/index.js';
 import { responseException } from '../exceptions/index.js';
@@ -13,7 +13,7 @@ import { getFields } from './common/index.js';
 
 const router = new express.Router();
 
-router.post('/groupconfig/create', auth, async (req, res) => {
+router.post('/groupconfig/create', authAny, requireScope('config:write'), async (req, res) => {
     try {
         const groupconfig = await Services.createGroup(req.body, req.admin);
         res.status(201).send(groupconfig);

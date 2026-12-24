@@ -5,7 +5,7 @@ export default {
     '/groupconfig/create': {
         post: {
             tags: ['GroupConfig'],
-            description: 'Create a new group config',
+            description: 'Create a new group config. Accepts a session JWT or an OAuth access token with the config:write scope',
             security: [{ bearerAuth: [] }],
             requestBody: {
                 content: commonSchemaContent('GroupConfigCreateRequest')
@@ -14,6 +14,9 @@ export default {
                 201: {
                     description: 'Group Config created',
                     content:  commonSchemaContent('GroupConfig')
+                },
+                403: {
+                    description: 'Insufficient scope (OAuth access token without config:write)'
                 }
             }
         }
