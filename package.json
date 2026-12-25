@@ -37,7 +37,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "express": "^5.3.0",
@@ -51,7 +51,7 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "moment": "^2.31.0",
-    "mongodb": "^7.10.1",
+    "mongodb": "^8.0.0",
     "mongoose": "^9.13.6",
     "passport": "^0.7.0",
     "@node-saml/passport-saml": "^5.1.1",
