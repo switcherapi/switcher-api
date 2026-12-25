@@ -150,6 +150,46 @@ describe('Reading tests', () => {
         expect(response.body[0].name).toBe('COMPONENT_1');
     });
 
+    test('COMPONENT_SUITE - Should read Components filtered by name - case-insensitive', async () => {
+        const response = await request(app)
+            .get('/component?domain=' + domainId + '&name=component_1')
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(200);
+
+        expect(response.body).toHaveLength(1);
+        expect(response.body[0]._id).toBe(component1Id);
+    });
+
+    test('COMPONENT_SUITE - Should read empty list - name not found or partial', async () => {
+        const notFound = await request(app)
+            .get('/component?domain=' + domainId + '&name=UNKNOWN')
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(200);
+        expect(notFound.body).toEqual([]);
+
+        const partial = await request(app)
+            .get('/component?domain=' + domainId + '&name=COMPONENT.*')
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(200);
+        expect(partial.body).toEqual([]);
+    });
+
+    test('COMPONENT_SUITE - Should NOT return Component from another Domain when filtering by name', async () => {
+        const response = await request(app)
+            .get('/component?domain=' + new mongoose.Types.ObjectId() + '&name=COMPONENT_1')
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(200);
+
+        expect(response.body).toEqual([]);
+    });
+
+    test('COMPONENT_SUITE - Should NOT read Components - Invalid name', async () => {
+        await request(app)
+            .get('/component?domain=' + domainId + '&name=A&name=B')
+            .set('Authorization', `Bearer ${adminMasterAccountToken}`)
+            .send().expect(422);
+    });
+
     test('COMPONENT_SUITE - Should read one single Component', async () => {
         const response = await request(app)
             .get('/component/' + component1Id)

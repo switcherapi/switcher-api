@@ -48,16 +48,20 @@ export default {
     '/component': {
         get: {
             tags: ['Component'],
-            description: 'Get all components',
+            description: 'Get all components. Accepts a session JWT or an OAuth access token with the config:read scope',
             security: [{ bearerAuth: [] }],
             parameters: [
                 queryParameter('domain', 'Domain ID', true, 'string'),
+                queryParameter('name', 'Component name (exact, case-insensitive match)', false, 'string'),
                 ...pagination
             ],
             responses: {
                 200: {
                     description: 'Components',
                     content: commonArraySchemaContent('Component')
+                },
+                403: {
+                    description: 'Insufficient scope (OAuth access token without config:read)'
                 }
             }
         }
