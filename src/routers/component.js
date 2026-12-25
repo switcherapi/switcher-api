@@ -1,12 +1,14 @@
 import express from 'express';
 import { check, query } from 'express-validator';
-import { auth } from '../middleware/auth.js';
+import { auth, authAny, requireScope } from '../middleware/auth.js';
 import { validate, verifyInputUpdateParameters } from '../middleware/validators.js';
 import * as Services from '../services/component.js';
 import { responseException } from '../exceptions/index.js';
 import { SwitcherKeys } from '../external/switcher-api-facade.js';
 
 const router = new express.Router();
+
+const escapeRegex = (value) => value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 router.post('/component/create', auth, [
     check('name').isLength({ min: 2, max: 50 }),
@@ -33,12 +35,21 @@ router.get('/component/generateApiKey/:component/', auth, [
 
 // GET /component?domain=ID&limit=10&skip=20
 // GET /component?domain=ID&sort=desc
+// GET /component?domain=ID&name=NAME
 // GET /component?domain=ID
-router.get('/component', auth, [
-    query('domain', 'Please, specify the \'domain\' id').isMongoId()
+router.get('/component', authAny, requireScope('config:read'), [
+    query('domain', 'Please, specify the \'domain\' id').isMongoId(),
+    query('name', 'Invalid \'name\'').optional()
+        .custom((_value, { req }) => typeof req.query.name === 'string')
+        .isLength({ min: 1, max: 50 })
 ], validate, async (req, res) => {
     try {
-        let components = await Services.getComponents({ domain: req.query.domain.toString() },
+        const where = { domain: req.query.domain.toString() };
+        if (req.query.name) {
+            where.name = { $regex: `^${escapeRegex(req.query.name)}$`, $options: 'i' };
+        }
+
+        let components = await Services.getComponents(where,
             ['_id', 'name', 'description'],
             {
                 skip: Number.parseInt(req.query.skip || 0),

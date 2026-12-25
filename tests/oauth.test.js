@@ -1105,6 +1105,34 @@ describe('Testing OAuth scopes', () => {
             .send({ component: component1Id }).expect(403);
     });
 
+    test('OAUTH_SUITE - Should search components by name using a config:read OAuth access token', async () => {
+        for (const token of [readToken, writeToken]) {
+            const response = await request(app)
+                .get(`/component?domain=${domainId}&name=testapp`)
+                .set('Authorization', `Bearer ${token.access_token}`)
+                .send().expect(200);
+
+            expect(response.body).toHaveLength(1);
+            expect(response.body[0]._id).toEqual(component1Id.toString());
+        }
+
+        await request(app)
+            .get(`/component?domain=${domainId}&name=testapp`)
+            .set('Authorization', 'Bearer invalid-token')
+            .send().expect(401);
+    });
+
+    test('OAUTH_SUITE - Should NOT search components using a write-only OAuth access token', async () => {
+        const { token } = await authorizeAndExchange({ client_id: clientId, scope: 'config:write' });
+
+        const response = await request(app)
+            .get(`/component?domain=${domainId}&name=testapp`)
+            .set('Authorization', `Bearer ${token.access_token}`)
+            .send().expect(403);
+
+        expect(response.body).toMatchObject({ error_code: 'insufficient_scope', scope: 'config:read' });
+    });
+
     test('OAUTH_SUITE - Should create group, config and add component using a session JWT', async () => {
         const headers = { Authorization: `Bearer ${adminMasterAccountToken}` };
 
